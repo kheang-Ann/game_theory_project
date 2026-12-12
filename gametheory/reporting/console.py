@@ -170,7 +170,12 @@ def _should_use_color(stream: TextIO, color: bool | None) -> bool:
         return False
     if os.environ.get("FORCE_COLOR") is not None:
         return True
-    return bool(hasattr(stream, "isatty") and stream.isatty())
+    if hasattr(stream, "isatty") and stream.isatty():
+        return True
+    if stream is sys.__stdout__:
+        ide_vars = ("WT_SESSION", "TERM_PROGRAM", "COLORTERM", "PYCHARM_HOSTED", "ANSICON")
+        return any(var in os.environ for var in ide_vars)
+    return False
 
 
 def _supports_unicode(stream: TextIO) -> bool:

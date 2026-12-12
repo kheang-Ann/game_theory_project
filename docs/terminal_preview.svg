@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="632" viewBox="0 0 800 632" role="img" aria-label="Game Theory Showcase Terminal UI Preview">
+  <rect width="800" height="632" rx="12" fill="#0d1117" stroke="#30363d" stroke-width="1.5"/>
+  <!-- Window title bar -->
+  <rect width="800" height="36" rx="12" fill="#161b22"/>
+  <rect y="24" width="800" height="12" fill="#161b22"/>
+  <circle cx="22" cy="18" r="6" fill="#ff5f56"/>
+  <circle cx="42" cy="18" r="6" fill="#ffbd2e"/>
+  <circle cx="62" cy="18" r="6" fill="#27c93f"/>
+  <text x="400" y="23" text-anchor="middle" font-family="Consolas, 'Courier New', monospace" font-size="13" fill="#8b949e">python game_theory_showcase.py --game prisoners_dilemma</text>
+
+  <!-- Animated progress bar preview -->
+  <g font-family="Consolas, 'Courier New', monospace" font-size="13">
+    <text x="24" y="64" fill="#56d4dd">⠋<animate attributeName="opacity" values="1;0;0;0" keyTimes="0;0.25;0.5;0.75" dur="0.8s" calcMode="discrete" repeatCount="indefinite"/></text>
+    <text x="24" y="64" fill="#56d4dd" opacity="0">⠙<animate attributeName="opacity" values="0;1;0;0" keyTimes="0;0.25;0.5;0.75" dur="0.8s" calcMode="discrete" repeatCount="indefinite"/></text>
+    <text x="24" y="64" fill="#56d4dd" opacity="0">⠹<animate attributeName="opacity" values="0;0;1;0" keyTimes="0;0.25;0.5;0.75" dur="0.8s" calcMode="discrete" repeatCount="indefinite"/></text>
+    <text x="24" y="64" fill="#56d4dd" opacity="0">⠸<animate attributeName="opacity" values="0;0;0;1" keyTimes="0;0.25;0.5;0.75" dur="0.8s" calcMode="discrete" repeatCount="indefinite"/></text>
+    <text x="42" y="64" fill="#8b949e">Analyzing &amp; simulating Prisoner's Dilemma</text>
+    <text x="386" y="64" fill="#8b949e">[</text>
+    <rect x="396" y="53" width="120" height="12" rx="2" fill="#21262d"/>
+    <rect x="396" y="53" width="0" height="12" rx="2" fill="#3fb950">
+      <animate attributeName="width" values="12;48;96;120;120" dur="2.4s" repeatCount="indefinite"/>
+    </rect>
+    <text x="524" y="64" fill="#e3b341">100%</text>
+  </g>
+
+  <!-- Banner -->
+  <g font-family="Consolas, 'Courier New', monospace" font-size="13" xml:space="preserve">
+    <text x="24" y="96" fill="#56d4dd" font-weight="bold">╭──────────────────────────────────────────────────────────────────────╮</text>
+    <text x="24" y="114" fill="#56d4dd" font-weight="bold">│<tspan fill="#f0f6fc">                Prisoner's Dilemma  •  2-Player Matrix                </tspan>│</text>
+    <text x="24" y="132" fill="#56d4dd" font-weight="bold">╰──────────────────────────────────────────────────────────────────────╯</text>
+    <text x="24" y="152" fill="#8b949e">  Two suspects choose independently to Cooperate or Defect; individual</text>
+    <text x="24" y="170" fill="#8b949e">  temptation leads to mutual defection.</text>
+
+    <!-- Section 1 -->
+    <text x="24" y="198" fill="#39c5cf" font-weight="bold">1. Payoff Structure:</text>
+    <text x="24" y="218" fill="#6e7681">  ┌─────────────────────┬───────────┬──────────┐</text>
+    <text x="24" y="236" fill="#6e7681">  │ <tspan fill="#8b949e">Player 1 \ Player 2</tspan> │ <tspan fill="#e3b341" font-weight="bold">Cooperate</tspan> │ <tspan fill="#e3b341" font-weight="bold"> Defect </tspan> │</text>
+    <text x="24" y="254" fill="#6e7681">  ├─────────────────────┼───────────┼──────────┤</text>
+    <text x="24" y="272" fill="#6e7681">  │ <tspan fill="#f0f6fc" font-weight="bold">Cooperate          </tspan> │ <tspan fill="#c9d1d9"> (3, 3)  </tspan> │ <tspan fill="#c9d1d9"> (0, 5) </tspan> │</text>
+    <text x="24" y="290" fill="#6e7681">  │ <tspan fill="#f0f6fc" font-weight="bold">Defect             </tspan> │ <tspan fill="#c9d1d9"> (5, 0)  </tspan> │ <tspan fill="#3fb950" font-weight="bold">(1, 1) ★</tspan> │</text>
+    <text x="24" y="308" fill="#6e7681">  └─────────────────────┴───────────┴──────────┘</text>
+    <text x="24" y="326" fill="#8b949e">  ★ = Pure Nash Equilibrium</text>
+
+    <!-- Section 2 -->
+    <text x="24" y="354" fill="#39c5cf" font-weight="bold">2. Single-Player Recommendations:</text>
+    <text x="24" y="374" fill="#6e7681">  ┌──────────┬─────────┬─────────┬───────────────────┐</text>
+    <text x="24" y="392" fill="#6e7681">  │ <tspan fill="#e3b341" font-weight="bold"> Player </tspan> │ <tspan fill="#e3b341" font-weight="bold">Maximax</tspan> │ <tspan fill="#e3b341" font-weight="bold">Maximin</tspan> │ <tspan fill="#e3b341" font-weight="bold">Dominant Strategy</tspan> │</text>
+    <text x="24" y="410" fill="#6e7681">  ├──────────┼─────────┼─────────┼───────────────────┤</text>
+    <text x="24" y="428" fill="#6e7681">  │ <tspan fill="#f0f6fc" font-weight="bold">Player 1</tspan> │ <tspan fill="#c9d1d9">Defect </tspan> │ <tspan fill="#c9d1d9">Defect </tspan> │ <tspan fill="#3fb950">Defect           </tspan> │</text>
+    <text x="24" y="446" fill="#6e7681">  │ <tspan fill="#f0f6fc" font-weight="bold">Player 2</tspan> │ <tspan fill="#c9d1d9">Defect </tspan> │ <tspan fill="#c9d1d9">Defect </tspan> │ <tspan fill="#3fb950">Defect           </tspan> │</text>
+    <text x="24" y="464" fill="#6e7681">  └──────────┴─────────┴─────────┴───────────────────┘</text>
+
+    <!-- Section 4 -->
+    <text x="24" y="492" fill="#39c5cf" font-weight="bold">4. Simulation (1000 rounds, seed=42, focal=Player 1, others=Random):</text>
+    <text x="24" y="512" fill="#6e7681">  ┌───────────────────────────────┬─────────────────────┬─────────────────────────┐</text>
+    <text x="24" y="530" fill="#6e7681">  │ <tspan fill="#e3b341" font-weight="bold">       Focal Strategy        </tspan> │ <tspan fill="#e3b341" font-weight="bold">Player 1 Avg Payoff</tspan> │ <tspan fill="#e3b341" font-weight="bold">      Performance      </tspan> │</text>
+    <text x="24" y="548" fill="#6e7681">  ├───────────────────────────────┼─────────────────────┼─────────────────────────┤</text>
+    <text x="24" y="566" fill="#6e7681">  │ <tspan fill="#c9d1d9">Random (Uniform)             </tspan> │ <tspan fill="#c9d1d9">             2.2200</tspan> │ <tspan fill="#8b949e">████████████░░░░       </tspan> │</text>
+    <text x="24" y="584" fill="#6e7681">  │ <tspan fill="#3fb950" font-weight="bold">Fixed Pure (Defect)          </tspan> │ <tspan fill="#3fb950" font-weight="bold">             2.9440</tspan> │ <tspan fill="#3fb950" font-weight="bold">████████████████ ★ Best</tspan> │</text>
+    <text x="24" y="602" fill="#6e7681">  │ <tspan fill="#c9d1d9">Mixed (70% Defect / 30% rest)</tspan> │ <tspan fill="#c9d1d9">             2.4930</tspan> │ <tspan fill="#8b949e">██████████████░░       </tspan> │</text>
+    <text x="24" y="620" fill="#6e7681">  └───────────────────────────────┴─────────────────────┴─────────────────────────┘</text>
+  </g>
+</svg>
