@@ -6,6 +6,7 @@ import os
 import random
 import sys
 import textwrap
+import time
 from dataclasses import dataclass
 from typing import Sequence, TextIO
 
@@ -91,6 +92,10 @@ class _BoxChars:
     cbl: str
     cbr: str
     star: str
+    bar: str
+    empty: str
+    bullet: str
+    spinner: tuple[str, ...]
 
     @classmethod
     def for_stream(cls, unicode_ok: bool) -> _BoxChars:
@@ -112,6 +117,10 @@ class _BoxChars:
                 cbl="╰",
                 cbr="╯",
                 star="★",
+                bar="█",
+                empty="░",
+                bullet="•",
+                spinner=("⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"),
             )
         return cls(
             tl="+",
@@ -130,6 +139,10 @@ class _BoxChars:
             cbl="+",
             cbr="+",
             star="*",
+            bar="#",
+            empty="-",
+            bullet="-",
+            spinner=("|", "/", "-", "\\"),
         )
 
 
@@ -164,7 +177,7 @@ def _supports_unicode(stream: TextIO) -> bool:
     """Check whether `stream` can encode Unicode box-drawing characters."""
     encoding = getattr(stream, "encoding", None) or "utf-8"
     try:
-        "╭─│★".encode(encoding)
+        "╭─│★█░•⠋".encode(encoding)
         return True
     except (LookupError, UnicodeEncodeError):
         return False
@@ -236,8 +249,13 @@ def _render_box_table(
     return lines
 
 
-def _format_matrix(game: Game, palette: _Palette, box: _BoxChars) -> list[str]:
-    """Render a boxed payoff matrix for a 2-player game."""
+def _format_matrix(
+    game: Game,
+    nash_set: set[tuple[Action, ...]],
+    palette: _Palette,
+    box: _BoxChars,
+) -> list[str]:
+    """Render a boxed payoff matrix for a 2-player game, highlighting Nash cells."""
     row_actions = game.actions(0)
     col_actions = game.actions(1)
 
@@ -250,14 +268,16 @@ def _format_matrix(game: Game, palette: _Palette, box: _BoxChars) -> list[str]:
         row_vals = [r]
         row_style = [palette.bold]
         for c in col_actions:
-            row_vals.append(_fmt_payoff(game.payoff((r, c))))
-            row_style.append("")
+            payoff_str = _fmt_payoff(game.payoff((r, c)))
+            is_nash = (r, c) in nash_set
+            row_vals.append(f"{payoff_str} {box.star}" if is_nash else payoff_str)
+            row_style.append(palette.good if is_nash else "")
         rows.append(row_vals)
         styles.append(row_style)
 
     alignments = ["<", *("^" for _ in col_actions)]
     header_styles = [palette.dim, *(palette.header for _ in col_actions)]
-    return _render_box_table(
+    table = _render_box_table(
         headers=headers,
         rows=rows,
         alignments=alignments,
@@ -266,31 +286,41 @@ def _format_matrix(game: Game, palette: _Palette, box: _BoxChars) -> list[str]:
         header_styles=header_styles,
         cell_styles=styles,
     )
+    if nash_set:
+        legend = _paint(f"  {box.star} = Pure Nash Equilibrium", palette.dim, palette)
+        table.append(legend)
+    return table
 
 
-def _format_multiplayer_structure(game: Game, palette: _Palette) -> list[str]:
+def _format_multiplayer_structure(
+    game: Game, palette: _Palette, box: _BoxChars
+) -> list[str]:
     """Render parameters and action sets for a multiplayer (>2) game."""
-    items: list[tuple[str, str]] = [
-        (
+    rows: list[list[str]] = [
+        [
             f"Players ({len(game.players)})",
             ", ".join(game.player_label(p) for p in game.players),
-        )
+        ]
     ]
     action_sets = [game.actions(p) for p in game.players]
     if len(set(action_sets)) == 1:
-        items.append(("Actions (all)", ", ".join(action_sets[0])))
+        rows.append(["Actions (all)", ", ".join(action_sets[0])])
     else:
         for p in game.players:
-            items.append((f"Actions ({game.player_label(p)})", ", ".join(game.actions(p))))
+            rows.append([f"Actions ({game.player_label(p)})", ", ".join(game.actions(p))])
 
     for key, val in game.parameters.items():
-        items.append((key, val))
+        rows.append([key, val])
 
-    label_w = max(len(k) for k, _ in items)
-    return [
-        f"  {_paint(f'{k:<{label_w}}', palette.header, palette)} : {v}"
-        for k, v in items
-    ]
+    styles = [[palette.bold, ""] for _ in rows]
+    return _render_box_table(
+        headers=("Parameter", "Details"),
+        rows=rows,
+        alignments=("<", "<"),
+        palette=palette,
+        box=box,
+        cell_styles=styles,
+    )
 
 
 def _fallback_mixed_probs(
@@ -432,6 +462,56 @@ def report_game_list(
     )
 
 
+def _performance_bar(
+    value: float,
+    min_val: float,
+    max_val: float,
+    box: _BoxChars,
+) -> str:
+    """Build a 16-character relative payoff bar."""
+    width = 16
+    if min_val >= 0.0 and max_val > TOL:
+        filled = round(width * value / max_val)
+    elif max_val - min_val > TOL:
+        filled = round(2 + (width - 2) * (value - min_val) / (max_val - min_val))
+    else:
+        filled = width // 2
+    filled = max(0, min(width, filled))
+    return f"{box.bar * filled}{box.empty * (width - filled)}"
+
+
+def _animate_progress(
+    label: str,
+    stream: TextIO,
+    palette: _Palette,
+    box: _BoxChars,
+    frame_delay: float = 0.025,
+) -> None:
+    """Display a brief inline spinner and progress bar, then clear the line."""
+    steps = 8
+    bar_width = 12
+    last_len = 0
+    for step in range(1, steps + 1):
+        pct = int(step * 100 / steps)
+        filled = int(bar_width * step / steps)
+        bar_str = f"{box.bar * filled}{box.empty * (bar_width - filled)}"
+        spin = box.spinner[(step - 1) % len(box.spinner)]
+        plain = f"  {spin} {label}  [{bar_str}] {pct:>3}%"
+        last_len = max(last_len, len(plain))
+        styled = (
+            f"  {_paint(spin, palette.banner, palette)} "
+            f"{_paint(label, palette.dim, palette)}  "
+            f"[{_paint(bar_str, palette.good, palette)}] "
+            f"{_paint(f'{pct:>3}%', palette.header, palette)}"
+        )
+        stream.write("\r" + styled)
+        stream.flush()
+        time.sleep(frame_delay)
+
+    stream.write("\r" + (" " * last_len) + "\r")
+    stream.flush()
+
+
 def format_game_report(
     game: Game,
     rounds: int = DEFAULT_ROUNDS,
@@ -444,17 +524,22 @@ def format_game_report(
     palette = _Palette.create(color)
     box = _BoxChars.for_stream(unicode_box)
 
-    lines = _render_banner(game.name, palette, box)
+    mode_tag = f"{len(game.players)}-Player Matrix" if len(game.players) == 2 else f"{len(game.players)}-Player Rule"
+    banner_title = f"{game.name}  {box.bullet}  {mode_tag}"
+    lines = _render_banner(banner_title, palette, box)
     if game.description:
         for wrapped in textwrap.wrap(game.description, width=_BANNER_WIDTH - 2):
             lines.append("  " + _paint(wrapped, palette.dim, palette))
 
+    nash_profiles = pure_nash(game)
+    nash_set = set(nash_profiles)
+
     lines.append("")
     lines.append(_paint("1. Payoff Structure:", palette.section, palette))
     if len(game.players) == 2:
-        lines.extend(_format_matrix(game, palette, box))
+        lines.extend(_format_matrix(game, nash_set, palette, box))
     else:
-        lines.extend(_format_multiplayer_structure(game, palette))
+        lines.extend(_format_multiplayer_structure(game, palette, box))
 
     lines.append("")
     lines.append(_paint("2. Single-Player Recommendations:", palette.section, palette))
@@ -488,27 +573,36 @@ def format_game_report(
 
     lines.append("")
     lines.append(_paint("3. Equilibria:", palette.section, palette))
-    nash_profiles = pure_nash(game)
     if nash_profiles:
         nash_text = ", ".join("(" + ", ".join(p) + ")" for p in nash_profiles)
-        nash_styled = _paint(nash_text, palette.good, palette)
+        nash_style = palette.good
     else:
-        nash_styled = _paint("none", palette.warn, palette)
-    lines.append(f"  {_paint('Pure Nash Equilibria:', palette.bold, palette)} {nash_styled}")
+        nash_text = "none"
+        nash_style = palette.warn
 
     mixed_eq = mixed_equilibrium(game)
+    eq_rows: list[list[str]] = [["Pure Nash Equilibria", nash_text]]
+    eq_styles: list[list[str]] = [[palette.bold, nash_style]]
+
     if mixed_eq is not None:
-        mixed_text = _paint(_format_mixed_probs(game, mixed_eq), palette.accent, palette)
-        expected_text = _paint(_fmt_payoff(mixed_eq.expected_payoffs), palette.accent, palette)
-        lines.append(f"  {_paint('Mixed Equilibrium:', palette.bold, palette)} {mixed_text}")
-        lines.append(
-            f"  {_paint('Mixed Expected Payoffs:', palette.bold, palette)} {expected_text}"
-        )
+        eq_rows.append(["Mixed Equilibrium", _format_mixed_probs(game, mixed_eq)])
+        eq_styles.append([palette.bold, palette.accent])
+        eq_rows.append(["Mixed Expected Payoffs", _fmt_payoff(mixed_eq.expected_payoffs)])
+        eq_styles.append([palette.bold, palette.accent])
     else:
-        lines.append(
-            f"  {_paint('Mixed Equilibrium:', palette.bold, palette)} "
-            + _paint("n/a", palette.dim, palette)
+        eq_rows.append(["Mixed Equilibrium", "n/a"])
+        eq_styles.append([palette.bold, palette.dim])
+
+    lines.extend(
+        _render_box_table(
+            headers=("Equilibrium Concept", "Outcome"),
+            rows=eq_rows,
+            alignments=("<", "<"),
+            palette=palette,
+            box=box,
+            cell_styles=eq_styles,
         )
+    )
 
     lines.append("")
     sim_heading = (
@@ -518,23 +612,26 @@ def format_game_report(
     lines.append(_paint(sim_heading, palette.section, palette))
 
     sim_rows = run_focal_simulations(game, mixed_eq, rounds=rounds, seed=seed)
+    min_avg = min(r.focal_average for r in sim_rows)
     best_avg = max(r.focal_average for r in sim_rows)
-    sim_headers = ("Focal Strategy", f"{game.player_label(0)} Avg Payoff")
+    sim_headers = ("Focal Strategy", f"{game.player_label(0)} Avg Payoff", "Performance")
     table_rows: list[list[str]] = []
     table_styles: list[list[str]] = []
     for sim_row in sim_rows:
         is_best = abs(sim_row.focal_average - best_avg) <= TOL
-        marker = f" {box.star}" if is_best else "  "
-        avg_text = f"{sim_row.focal_average:.4f}{marker}"
+        badge = f" {box.star} Best" if is_best else "       "
+        avg_text = f"{sim_row.focal_average:.4f}"
+        bar_text = _performance_bar(sim_row.focal_average, min_avg, best_avg, box) + badge
         row_style = palette.highlight if is_best else ""
-        table_rows.append([sim_row.label, avg_text])
-        table_styles.append([row_style, row_style])
+        bar_style = palette.highlight if is_best else palette.dim
+        table_rows.append([sim_row.label, avg_text, bar_text])
+        table_styles.append([row_style, row_style, bar_style])
 
     lines.extend(
         _render_box_table(
             headers=sim_headers,
             rows=table_rows,
-            alignments=("<", ">"),
+            alignments=("<", ">", "<"),
             palette=palette,
             box=box,
             cell_styles=table_styles,
@@ -550,9 +647,20 @@ def report_game(
     seed: int = DEFAULT_SEED,
     stream: TextIO | None = None,
     color: bool | None = None,
+    animate: bool | None = None,
 ) -> None:
     """Print the formatted analysis and simulation report for `game`."""
     target, use_color, unicode_ok = _prepare_stream(stream, color)
+    should_animate = (
+        animate
+        if animate is not None
+        else bool(hasattr(target, "isatty") and target.isatty())
+    )
+    if should_animate:
+        palette = _Palette.create(use_color)
+        box = _BoxChars.for_stream(unicode_ok)
+        _animate_progress(f"Analyzing & simulating {game.name}", target, palette, box)
+
     print(
         format_game_report(
             game,

@@ -110,8 +110,21 @@ def test_console_report_color_and_ascii_modes() -> None:
 
     assert "\033[" in colored
     assert "Battle of the Sexes" in colored
+    assert "Pure Nash Equilibrium" in colored
     assert "\033[" not in ascii_only
     assert "+-" in ascii_only
+
+
+def test_console_report_animate_mode() -> None:
+    from gametheory.reporting import report_game
+
+    pd = _by_name("Prisoner's Dilemma")
+    buf = io.StringIO()
+    report_game(pd, stream=buf, color=False, animate=True)
+    output = buf.getvalue()
+    assert "Analyzing & simulating Prisoner's Dilemma" in output
+    assert "Performance" in output
+    assert "1. Payoff Structure:" in output
 
 
 def test_showcase_cli_list_styled(capsys: pytest.CaptureFixture[str]) -> None:

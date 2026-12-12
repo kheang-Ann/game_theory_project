@@ -46,6 +46,22 @@ def main(argv: Sequence[str] | None = None) -> None:
         dest="color",
         help="Disable ANSI color output.",
     )
+    anim_group = parser.add_mutually_exclusive_group()
+    anim_group.add_argument(
+        "--animate",
+        action="store_const",
+        const=True,
+        dest="animate",
+        default=None,
+        help="Show progress spinner animation before each game report.",
+    )
+    anim_group.add_argument(
+        "--no-animate",
+        action="store_const",
+        const=False,
+        dest="animate",
+        help="Disable progress animation.",
+    )
     args = parser.parse_args(argv)
 
     if args.list:
@@ -64,7 +80,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             parser.error(f"Unknown game {args.game!r}. Available: {available}")
 
     for game in games:
-        report_game(game, color=args.color)
+        report_game(game, color=args.color, animate=args.animate)
 
 
 if __name__ == "__main__":
